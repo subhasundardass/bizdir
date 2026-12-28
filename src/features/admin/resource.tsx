@@ -12,7 +12,11 @@ import {
   Building2,
   RefreshCw,
   Eye,
-  LoaderCircle
+  LoaderCircle,
+  CheckCircle2,
+  BadgeCheck,
+  Ban,
+  RotateCcw
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { models, type Model, type Field } from './models';
@@ -438,7 +442,171 @@ function display(value: any) {
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }
-export function ResourcePage({ resource }: { resource: string }) {
+function PlacesManagementPage() {
+  const cache = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [term, setTerm] = useState('');
+  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(0);
+  const [editor, setEditor] = useState<Row | null | undefined>();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setTerm(search);
+      setPage(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const q = useQuery({
+    queryKey: ['admin-records', 'business', page, term, status],
+    queryFn: () => readData({ data: { model: 'business', page, search: term, status } }),
+    retry: 1
+  });
+  const invalidate = () => {
+    cache.invalidateQueries({ queryKey: ['admin-records'] });
+    cache.invalidateQueries({ queryKey: ['admin-overview'] });
+    cache.invalidateQueries({ queryKey: ['admin-lookup'] });
+  };
+  const updatePlace = async (row: Row, patch: Row, success: string) => {
+    const id = String(row.id);
+    setBusyId(id);
+    try {
+      await saveRecord({
+        data: {
+          model: 'business',
+          original: row,
+          values: {
+            ...patch,
+            latitude: String(row.latitude),
+            longitude: String(row.longitude)
+          }
+        }
+      });
+      toast.success(success);
+      invalidate();
+    } catch (error) {
+      toast.error((error as Error).message || 'Could not update this place.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+  return (
+    <div className='bd-content'>
+      <div className='bd-page-heading'>
+        <div>
+          <span className='bd-eyebrow'>DIRECTORY MANAGEMENT</span>
+          <h1>Places<span className='bd-title-dot'>.</span></h1>
+          <p>Review listings, keep business information accurate, and manage publication status.</p>
+        </div>
+        <button className='bd-btn bd-primary' onClick={() => setEditor(null)}>
+          <Plus size={17} /> Add place
+        </button>
+      </div>
+      <div className='bd-card'>
+        <div className='bd-resource-toolbar'>
+          <div className='bd-search'>
+            <Search size={17} />
+            <input
+              aria-label='Search places'
+              placeholder='Search by business name, phone, address or slug…'
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && <button className='bd-icon' aria-label='Clear search' onClick={() => setSearch('')}><X size={14} /></button>}
+          </div>
+          <div className='bd-table-tools'>
+            <label className='bd-status-filter'>
+              <SlidersHorizontal size={15} />
+              <select aria-label='Filter places by status' value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
+                <option value=''>All statuses</option>
+                {options['business.status']?.map((value) => <option key={value} value={value}>{human(value)}</option>)}
+              </select>
+            </label>
+            <button className='bd-btn bd-small' onClick={() => q.refetch()} disabled={q.isFetching}>
+              <RefreshCw size={14} className={q.isFetching ? 'bd-spin' : ''} /> Refresh
+            </button>
+          </div>
+        </div>
+        <div className='bd-list-caption'>
+          <strong>Directory listings</strong>
+          <span>{q.data?.total ?? '—'} places</span>
+          <span>20 per page</span>
+        </div>
+        {q.error ? (
+          <div role='alert' className='bd-error'>Unable to load places. <button onClick={() => q.refetch()}>Retry</button></div>
+        ) : (
+          <div className='bd-table-wrap'>
+            <table>
+              <thead><tr>
+                <th>Place</th><th>Location</th><th>Contact</th><th>Status</th><th>Verification</th><th>Added</th><th className='bd-action-cell'>Actions</th>
+              </tr></thead>
+              <tbody>
+                {q.data?.rows.map((row: Row) => {
+                  const id = String(row.id);
+                  const rowBusy = busyId === id;
+                  return <tr key={id}>
+                    <td>
+                      <div className='bd-place-cell'>
+                        <span className='bd-place-avatar'><Building2 size={16} /></span>
+                        <div><strong>{display(row.name)}</strong><small>{display(row.slug)} · #{id}</small></div>
+                      </div>
+                    </td>
+                    <td>
+                      <strong>{display(row._labels?.city_id)}</strong>
+                      <small className='bd-muted'>{display(row._labels?.locality_id)}</small>
+                    </td>
+                    <td>{display(row.phone)}<small className='bd-muted'>{display(row.email)}</small></td>
+                    <td><span className={`bd-pill ${row.status}`}>{human(row.status || 'pending')}</span></td>
+                    <td>
+                      <span className={`bd-pill ${row.verified ? 'approved' : 'muted'}`}>
+                        {row.verified ? 'Verified' : 'Unverified'}
+                      </span>
+                    </td>
+                    <td>{row.created_at ? new Date(row.created_at).toLocaleDateString() : '—'}</td>
+                    <td className='bd-action-cell'>
+                      <button className='bd-icon' title='Edit place' aria-label={`Edit ${row.name}`} onClick={() => setEditor(row)}><Pencil size={15} /></button>
+                      <button className='bd-icon' title={row.verified ? 'Remove verification' : 'Verify place'} aria-label={row.verified ? 'Remove verification' : 'Verify place'} disabled={rowBusy} onClick={() => updatePlace(row, { verified: !row.verified }, row.verified ? 'Verification removed' : 'Place verified')}>
+                        {row.verified ? <BadgeCheck size={16} /> : <CheckCircle2 size={16} />}
+                      </button>
+                      {row.status === 'active' ? (
+                        <button className='bd-icon bd-danger' title='Suspend listing' aria-label='Suspend listing' disabled={rowBusy} onClick={() => updatePlace(row, { status: 'suspended' }, 'Place suspended')}><Ban size={15} /></button>
+                      ) : row.status === 'suspended' ? (
+                        <button className='bd-icon' title='Restore listing' aria-label='Restore listing' disabled={rowBusy} onClick={() => updatePlace(row, { status: 'pending' }, 'Place returned to pending')}><RotateCcw size={15} /></button>
+                      ) : row.status !== 'deleted' ? (
+                        <button className='bd-icon' title='Publish listing' aria-label='Publish listing' disabled={rowBusy} onClick={() => updatePlace(row, { status: 'active' }, 'Place published')}><CheckCircle2 size={15} /></button>
+                      ) : null}
+                    </td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>
+            {q.isPending ? <div className='bd-empty'><LoaderCircle className='bd-spin' /><p>Loading places…</p></div> : !q.data?.rows.length ? (
+              <div className='bd-empty'><Building2 size={32} /><h3>{term || status ? 'No matching places' : 'No places yet'}</h3><p>{term || status ? 'Try another search or status filter.' : 'Add the first place to start building your directory.'}</p></div>
+            ) : null}
+          </div>
+        )}
+        <div className='bd-pagination'>
+          <span>{q.data?.total ? `${page * 20 + 1}–${Math.min((page + 1) * 20, q.data.total)} of ${q.data.total}` : '0 places'}</span>
+          <div>
+            <button className='bd-btn bd-small' disabled={page === 0 || q.isFetching} onClick={() => setPage((p) => p - 1)}><ChevronLeft size={15} /> Previous</button>
+            <span>Page {page + 1}</span>
+            <button className='bd-btn bd-small' disabled={!q.data || (page + 1) * 20 >= q.data.total || q.isFetching} onClick={() => setPage((p) => p + 1)}>Next <ChevronRight size={15} /></button>
+          </div>
+        </div>
+      </div>
+      {editor !== undefined && (
+        <Editor
+          m={models.find((model) => model.name === 'business')!}
+          original={editor ?? undefined}
+          onClose={() => setEditor(undefined)}
+          onSaved={() => { setEditor(undefined); invalidate(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function GenericResourcePage({ resource }: { resource: string }) {
   const m = models.find((x) => x.name === resource);
   const cache = useQueryClient();
   const [search, setSearch] = useState('');
@@ -777,4 +945,8 @@ export function ResourcePage({ resource }: { resource: string }) {
       )}
     </div>
   );
+}
+
+export function ResourcePage({ resource }: { resource: string }) {
+  return resource === 'business' ? <PlacesManagementPage /> : <GenericResourcePage resource={resource} />;
 }
