@@ -5,7 +5,7 @@ export const session = createServerFn({ method: 'GET' }).handler(async () => {
   return isAuthenticated();
 });
 export const signIn = createServerFn({ method: 'POST' })
-  .inputValidator(z.object({ password: z.string().min(1).max(500) }))
+  .validator(z.object({ password: z.string().min(1).max(500) }))
   .handler(async ({ data }) => {
     const { login } = await import('@/server/auth');
     return login(data.password);
@@ -15,7 +15,7 @@ export const signOut = createServerFn({ method: 'POST' }).handler(async () => {
   logout();
 });
 export const readData = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       model: z.string(),
       page: z.number().int().min(0).default(0),
@@ -32,7 +32,7 @@ export const overview = createServerFn({ method: 'GET' }).handler(async () => {
   return dashboard();
 });
 export const lookup = createServerFn({ method: 'GET' })
-  .inputValidator(
+  .validator(
     z.object({
       model: z.string(),
       search: z.string().max(100).default(''),
@@ -50,7 +50,7 @@ export const lookup = createServerFn({ method: 'GET' })
     return getLookup(data);
   });
 export const saveRecord = createServerFn({ method: 'POST' })
-  .inputValidator(
+  .validator(
     z.object({
       model: z.string(),
       values: z.record(z.string(), z.unknown()),
@@ -62,7 +62,7 @@ export const saveRecord = createServerFn({ method: 'POST' })
     return save(data);
   });
 export const deleteRecord = createServerFn({ method: 'POST' })
-  .inputValidator(z.object({ model: z.string(), original: z.record(z.string(), z.unknown()) }))
+  .validator(z.object({ model: z.string(), original: z.record(z.string(), z.unknown()) }))
   .handler(async ({ data }) => {
     const { remove } = await import('@/server/admin');
     return remove(data);
