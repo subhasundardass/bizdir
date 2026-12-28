@@ -11,19 +11,19 @@ Use the **Admin** link in the public header or footer. Use **View directory** in
 
 ## Local setup
 
-Requires Node.js 22.12 or newer.
+Requires Node.js 22.12 or newer and pnpm 10 or newer. The checked-in `pnpm-lock.yaml` is the canonical dependency lockfile; use pnpm for installs and scripts.
 
 ```sh
-npm install --legacy-peer-deps
-npm run db:generate
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run db:generate
+pnpm dev
 ```
 
 Open **http://localhost:3000** for the directory, or **http://localhost:3000/admin** for administration. Sign in with `ADMIN_PASSWORD` from `.env.local`. For a fresh checkout, copy `.env.example` to `.env.local`, set a strong administrator password and a persistent session signing secret, and configure the database URL.
 
 The server loads `.env.local` and `.env` from this project, without replacing existing environment variables. Set `DATABASE_URL`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` there. Both public search and administration use the same Prisma/database singleton. The optional ignored `bizdir/` folder is reference material; it is not imported or required to run or deploy this application.
 
-Run `npm run dev` **from this repository's root**, not from the reference folder. Stop any old dev server already using port 3000 before restarting. The dev server uses a strict port so it reports a conflict instead of silently moving the app to another port.
+Run `pnpm dev` **from this repository's root**, not from the reference folder. Stop any old dev server already using port 3000 before restarting. The dev server uses a strict port so it reports a conflict instead of silently moving the app to another port.
 
 The public client's code lives in `src/client-app/`, admin UI in `src/features/admin/`, shared routes in `src/routes/`, and the shared database connection in `src/server/db.ts`. Environment files are ignored by Git; database credentials stay on the server. Restart the server after changing environment values.
 
@@ -56,8 +56,8 @@ The checked-in schema was introspected from the configured database because the 
 After an intentional schema change, introspect and regenerate locally:
 
 ```sh
-npx prisma db pull
-npm run db:generate
+pnpm exec prisma db pull
+pnpm run db:generate
 ```
 
 `db:generate` also regenerates the admin field catalog. New resource labels and navigation entries must be added explicitly when introducing tables. PostGIS system metadata and derived database views are excluded from management.
@@ -65,22 +65,22 @@ npm run db:generate
 ## Verification
 
 ```sh
-npm test
-npm run typecheck
-npm run db:check
-npm run check:client
-npm run test:db
-npm run build
+pnpm test
+pnpm run typecheck
+pnpm run db:check
+pnpm run check:client
+pnpm run test:db
+pnpm run build
 ```
 
 `db:check` reads directory counts. `check:client` verifies the integrated public search and suggestion services against the shared database. `test:db` creates isolated fixtures for every editable model, exercises updates/deletions and integrity rules, then rolls back the transaction. Test rows do not persist; PostgreSQL identity sequences can advance.
 
-For HTTP verification, start the built app with `npm start`, then run `npm run check:smoke` in another terminal. Both default to port 3000. Set `PORT` and `ADMIN_TEST_URL` together to verify on another local port. The smoke suite checks `/`, `/admin`, legacy redirects, signs in, reads all 26 resources, checks filters and invalid requests, and signs out without saving database records. It reads the local password without printing it.
+For HTTP verification, start the built app with `pnpm start`, then run `pnpm run check:smoke` in another terminal. Both default to port 3000. Set `PORT` and `ADMIN_TEST_URL` together to verify on another local port. The smoke suite checks `/`, `/admin`, legacy redirects, signs in, reads all 26 resources, checks filters and invalid requests, and signs out without saving database records. It reads the local password without printing it.
 
 ## Access and deployment
 
 Authentication uses a shared administrator password for the `/admin` workspace. Signed HTTP-only same-site sessions expire after eight hours. Sign-in and mutations check the request origin, and sign-in attempts are limited in process.
 
-Deploy this one application to Node.js with access to PostgreSQL/PostGIS. The public directory and `/admin` are served on the same origin; no second client/admin server is needed. Configure HTTPS, a strong `ADMIN_PASSWORD`, and a persistent `ADMIN_SESSION_SECRET`. Multiple instances should use infrastructure-level rate limiting. Build with `npm run build` and serve with `npm start`; set `PORT` as appropriate for the host.
+Deploy this one application to Node.js with access to PostgreSQL/PostGIS. The public directory and `/admin` are served on the same origin; no second client/admin server is needed. Configure HTTPS, a strong `ADMIN_PASSWORD`, and a persistent `ADMIN_SESSION_SECRET`. Multiple instances should use infrastructure-level rate limiting. Build with `pnpm run build` and serve with `pnpm start`; set `PORT` as appropriate for the host.
 
-The starter has an older Zod adapter peer declaration; `--legacy-peer-deps` accommodates that existing dependency conflict during installation.
+The `pnpm-workspace.yaml` explicitly allows the required Prisma and esbuild install scripts. Keep `pnpm-lock.yaml` committed and run installs with `--frozen-lockfile` in CI and deployment environments.

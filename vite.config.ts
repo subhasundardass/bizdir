@@ -15,7 +15,7 @@ export default defineConfig({
     // CI (zero-config), and the Node.js server preset locally (.output/server,
     // matching the `start` script). Override with SERVER_PRESET to force one,
     // e.g. SERVER_PRESET=node-server / cloudflare-module / bun.
-    // nitro({ preset: process.env.SERVER_PRESET }),
+    nitro({ preset: process.env.SERVER_PRESET }),
     viteReact(),
   ],
 });
