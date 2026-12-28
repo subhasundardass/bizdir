@@ -9,6 +9,13 @@ export type SearchValues = {
   locationId?: number;
 };
 
+type SearchSuggestionOption = {
+  id: number;
+  text: string;
+  label: string;
+  type: 'concept' | 'location' | 'business';
+};
+
 function SuggestionInput({
   type,
   value,
@@ -36,7 +43,8 @@ function SuggestionInput({
     enabled: focused && debounced.trim().length >= 2,
     staleTime: 60_000
   });
-  const rows = debounced === value ? (suggestions.data ?? []) : [];
+  const rows: SearchSuggestionOption[] =
+    debounced === value ? (suggestions.data ?? []) : [];
   const open = focused && value.trim().length >= 2;
   const select = (row: (typeof rows)[number]) => {
     onSelect(row.text, row.id);
