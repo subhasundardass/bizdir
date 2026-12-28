@@ -13,5 +13,5 @@ export type SearchBusinessesInput = Partial<SearchFilters> & {
 };
 
 export const searchBusinessesFn = createServerFn({ method: 'GET' })
-  .inputValidator((input: SearchBusinessesInput) => input)
+  .validator((input: SearchBusinessesInput) => input)
   .handler(async ({ data }) => searchService.executeSearch(data));
